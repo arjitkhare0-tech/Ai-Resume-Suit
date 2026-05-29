@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { pythonServiceUrl } from "@/lib/env"
 
 // TODO: Add JWT authentication to verify user identity
 // TODO: Add rate limiting per user/session
@@ -17,7 +18,11 @@ export async function POST(request: NextRequest) {
 
     // Proxy to Python chatbot API at /py_files/chatbot.py
     // The Python API maintains in-memory conversation history per session
-    const pythonApiUrl = process.env.PYTHON_CHATBOT_API_URL || "http://localhost:8083"
+    const pythonApiUrl = pythonServiceUrl(
+      "CHATBOT_API_URL",
+      "PYTHON_CHATBOT_API_URL",
+      "http://localhost:8083",
+    )
 
     const response = await fetch(`${pythonApiUrl}/ask`, {
       method: "POST",

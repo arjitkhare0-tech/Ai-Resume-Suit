@@ -18,10 +18,11 @@ import fitz  # PyMuPDF for PDF extraction
 # Import from existing files
 from workflow import create_skill_gap_workflow, print_summary
 from state import AgentState
-from dotenv import load_dotenv
+import sys
+from pathlib import Path as _Path
 
-# Load environment variables
-load_dotenv()
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+import _env  # noqa: F401
 
 # Initialize FastAPI app
 app = FastAPI(

@@ -56,7 +56,10 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# Python venv/build libs only — do NOT ignore Next.js /lib (auth, mongodb, utils)
+venv/lib/
+.venv/lib/
+env/lib/
 lib64/
 parts/
 sdist/
@@ -85,4 +88,8 @@ optimized_resume.txt
 Cold_Emails.json
 cmd.txt
 tsconfig.tsbuildinfo
+requirements_temp.txt
+pnpm-lock.yaml
+**/pip_error*.txt
+**/req_utf8.txt
 

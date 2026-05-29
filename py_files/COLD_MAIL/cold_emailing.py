@@ -1,30 +1,29 @@
+"""
+Example script to test cold-mail N8N webhook.
+Set N8N_COLD_MAIL_URL in project root .env before running.
+"""
+import os
+import sys
+from pathlib import Path
+
 import requests
+from dotenv import load_dotenv
 
-# Your webhook Test URL (get from n8n Webhook node)
-WEBHOOK_URL = "https://vardan78.app.n8n.cloud/webhook-test/send-cold-mail"
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-# Test data
+WEBHOOK_URL = os.getenv("N8N_COLD_MAIL_URL")
+if not WEBHOOK_URL:
+    print("Set N8N_COLD_MAIL_URL in .env", file=sys.stderr)
+    sys.exit(1)
+
 payload = {
-    "resume_url": "https://drive.google.com/file/d/1G1TG6TI8Q4Es5T4b0OQC-l4tNuHI--XY/view?usp=drive_link",
-    "candidate_email": "yourtest@gmail.com",
-    "recruiter's_email": "dixitsaurabh587@gmail.com",
-    "job_description": """
-    Senior Python Developer Position
-    
-    Requirements:
-    - 5+ years Python experience
-    - FastAPI/Django knowledge
-    - AWS deployment experience
-    
-    Interested candidates please contact: dixitsaurabh587@gmail.com
-    
-    We offer competitive salary and great benefits.
-    """
+    "resume_url": "https://example.com/resume.pdf",
+    "candidate_email": "candidate@example.com",
+    "recruiter's_email": "recruiter@example.com",
+    "job_description": "Sample job description for testing.",
 }
 
-# Send request
-print("Sending test data to n8n webhook...")
-response = requests.post(WEBHOOK_URL, json=payload)
-
+print("Sending test payload to N8N webhook...")
+response = requests.post(WEBHOOK_URL, json=payload, timeout=30)
 print(f"Status: {response.status_code}")
 print(f"Response: {response.text}")

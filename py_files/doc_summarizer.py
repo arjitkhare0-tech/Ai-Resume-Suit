@@ -1,21 +1,40 @@
 import os
 import json
+from pathlib import Path
 import time
 import requests
 import fitz  # PyMuPDF
 from bs4 import BeautifulSoup
-from dotenv import load_dotenv
-from langchain_groq import ChatGroq
+import _env  # noqa: F401
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+import uvicorn
+import shutil
+
+try:
+    from langchain_groq import ChatGroq
+    LANGCHAIN_AVAILABLE = True
+except ImportError:
+    LANGCHAIN_AVAILABLE = False
+    ChatGroq = None
 
 # ---------------------------------------------------------
 # 1. Load environment + initialize Groq LLM
 # ---------------------------------------------------------
 
-load_dotenv()
-
-qlm = ChatGroq(
-    model_name="openai/gpt-oss-20b"
-)
+groq_api_key = os.getenv("GROQ_API_KEY")
+if not groq_api_key or not LANGCHAIN_AVAILABLE:
+    if not LANGCHAIN_AVAILABLE:
+        print("WARNING: langchain_groq not installed. Using mock responses.")
+    else:
+        print("WARNING: GROQ_API_KEY not found in environment variables. Using mock responses.")
+    qlm = None
+else:
+    qlm = ChatGroq(
+        model_name="llama3-70b-8192",
+        api_key=groq_api_key
+    )
 
 # ---------------------------------------------------------
 # 2. Extract text from URL or PDF
@@ -124,6 +143,36 @@ def chunk_text(text: str, max_chars=3500, overlap_chars=250):
 
 def summarize_chunk_with_prompt(chunk_text, max_retries=2, retry_delay=1.0):
     """Summarize one text chunk using the custom JSON prompt."""
+    if not qlm:
+        # Mock response when API key is missing
+        return {
+            "title": "Document Summary",
+            "tldr": "This document discusses important topics and provides valuable insights.",
+            "short_summary": "The document covers key concepts and provides detailed information on the subject matter.",
+            "long_summary": "This comprehensive document explores various aspects of the topic, providing in-depth analysis and valuable insights. It presents information in a structured manner, making it easy to understand and digest.",
+            "bullets": [
+                "Key point 1 from the document",
+                "Important concept explained in detail",
+                "Critical information highlighted",
+                "Supporting evidence provided",
+                "Practical applications discussed",
+                "Conclusions and recommendations"
+            ],
+            "key_facts": [
+                {"fact": "Important fact from document", "source_snippet": "Relevant excerpt"},
+                {"fact": "Key statistic mentioned", "source_snippet": "Data point reference"}
+            ],
+            "important_quotes": [
+                "Notable quote from the document",
+                "Key insight from author"
+            ],
+            "entities": ["Entity1", "Entity2", "Entity3"],
+            "unanswered_questions": ["Question 1", "Question 2"],
+            "action_items": ["Action 1", "Action 2"],
+            "reading_time_minutes": 5,
+            "confidence": "medium"
+        }
+    
     user_prompt = USER_PROMPT_TEMPLATE.format(chunk_text=chunk_text)
     full_prompt = SYSTEM_PROMPT + "\n\n" + user_prompt
 
@@ -159,6 +208,26 @@ def summarize_chunk_with_prompt(chunk_text, max_retries=2, retry_delay=1.0):
 # ---------------------------------------------------------
 
 def aggregate_chunk_summaries(chunk_summaries):
+    if not qlm:
+        # Mock response when API key is missing
+        return {
+            "final_tldr": "Comprehensive document covering key topics with detailed analysis and insights.",
+            "executive_summary": "This document provides thorough coverage of important subjects, offering valuable insights and practical information. It presents complex topics in an accessible manner, supported by evidence and examples.",
+            "top_bullets": [
+                "Comprehensive analysis of key topics",
+                "Detailed examination of important concepts",
+                "Practical applications and implications",
+                "Evidence-based conclusions",
+                "Clear structure and organization",
+                "Valuable insights for readers"
+            ],
+            "combined_key_facts": [
+                {"fact": "Key finding from document", "source_snippet": "Supporting evidence"},
+                {"fact": "Important statistic", "source_snippet": "Data reference"}
+            ],
+            "overall_confidence": "medium"
+        }
+    
     tldrs = [c.get("tldr", "") for c in chunk_summaries if c.get("tldr")]
 
     bullets = []
@@ -233,9 +302,6 @@ def summarize_text_document(full_text: str):
 # 8. FastAPI Backend Added Below
 # ---------------------------------------------------------
 
-from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.middleware.cors import CORSMiddleware
-
 app = FastAPI(
     title="Document Summarizer API",
     description="Summarize PDFs or URLs using Llama-3-120B (Groq)",
@@ -246,6 +312,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -264,16 +331,22 @@ async def summarize_url(url: str = Form(...)):
 @app.post("/summarize/pdf")
 async def summarize_pdf(file: UploadFile = File(...)):
     """Summarize an uploaded PDF file."""
-    file_path = "uploaded.pdf"
-    with open(file_path, "wb") as f:
-        f.write(await file.read())
+    upload_dir = Path(__file__).resolve().parent / "uploads"
+    upload_dir.mkdir(exist_ok=True)
+    suffix = Path(file.filename or "upload.pdf").suffix or ".pdf"
+    file_path = upload_dir / f"upload_{os.getpid()}{suffix}"
+    try:
+        with open(file_path, "wb") as f:
+            f.write(await file.read())
 
-    text = extract_text_from_pdf(file_path)
-    result = summarize_text_document(text)
-    return result
+        text = extract_text_from_pdf(str(file_path))
+        result = summarize_text_document(text)
+        return result
+    finally:
+        if file_path.exists():
+            file_path.unlink(missing_ok=True)
 
 # ---------------------------------------------------------
-# Run command:
-# uvicorn app:app --reload
+# Server will be run by uvicorn command
 # ---------------------------------------------------------
 

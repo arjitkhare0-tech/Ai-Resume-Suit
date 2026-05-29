@@ -6,7 +6,13 @@ import { getUserFromRequest } from "@/lib/auth"
 // TODO: Add async queue for long-running summarization tasks
 // TODO: Add file size validation
 
-const PYTHON_API_URL = process.env.PYTHON_DOCS_API_URL || "http://localhost:8000"
+import { pythonServiceUrl } from "@/lib/env"
+
+const PYTHON_API_URL = pythonServiceUrl(
+  "DOC_SUMMARIZER_API_URL",
+  "PYTHON_DOCS_API_URL",
+  "http://localhost:8000",
+)
 
 export async function POST(req: NextRequest) {
   try {

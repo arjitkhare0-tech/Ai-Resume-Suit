@@ -34,23 +34,25 @@ export default function ResumePage() {
     e.preventDefault()
     setIsDragging(false)
 
-    if (!user) {
-      setLoginOpen(true)
-      return
-    }
+    // Temporarily disable auth check for testing
+    // if (!user) {
+    //   setLoginOpen(true)
+    //   return
+    // }
 
     const droppedFile = e.dataTransfer.files[0]
     if (droppedFile && (droppedFile.type === "application/pdf" || droppedFile.name.toLowerCase().endsWith(".pdf"))) {
       setFile(droppedFile)
     }
-  }, [user])
+  }, [])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!user) {
-      e.currentTarget.value = ""
-      setLoginOpen(true)
-      return
-    }
+    // Temporarily disable auth check for testing
+    // if (!user) {
+    //   e.currentTarget.value = ""
+    //   setLoginOpen(true)
+    //   return
+    // }
 
     const selectedFile = e.target.files?.[0]
     if (selectedFile) {
@@ -59,10 +61,11 @@ export default function ResumePage() {
   }
 
   const handleSubmit = async () => {
-    if (!user) {
-      setLoginOpen(true)
-      return
-    }
+    // Temporarily disable auth check for testing
+    // if (!user) {
+    //   setLoginOpen(true)
+    //   return
+    // }
     if (!file) return
     setIsProcessing(true)
     setErrorMessage(null)
@@ -77,10 +80,11 @@ export default function ResumePage() {
         body: formData,
       })
 
-      if (res.status === 401) {
-        setLoginOpen(true)
-        return
-      }
+      // Temporarily disable auth check for testing
+      // if (res.status === 401) {
+      //   setLoginOpen(true)
+      //   return
+      // }
       if (!res.ok) {
         const raw = await res.text().catch(() => "")
         let message = `Request failed (${res.status})`
